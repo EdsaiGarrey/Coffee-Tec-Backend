@@ -40,8 +40,10 @@ public class PublicReadOnlyFilter implements Filter {
         boolean preflight =
                 "OPTIONS".equalsIgnoreCase(metodo);
 
-        boolean origenPermitido =
-                "http://localhost:4200".equals(origen);
+        
+boolean origenPermitido =
+        "http://localhost:4200".equals(origen)
+        || "https://coffee-tec-frontend.pages.dev".equals(origen);
 
         // Mantener separadas las respuestas
         // para distintos origenes.
@@ -50,9 +52,10 @@ public class PublicReadOnlyFilter implements Filter {
         // Permitir acceso desde nuestro Angular local.
         if (productos && origenPermitido) {
 
+            
             resp.setHeader(
-                "Access-Control-Allow-Origin",
-                "http://localhost:4200"
+                 "Access-Control-Allow-Origin",
+                 origen
             );
 
             resp.setHeader(

@@ -1,3 +1,4 @@
+
 package mx.coffeetec.servlet.base;
 
 import jakarta.servlet.Filter;
@@ -14,23 +15,94 @@ import java.io.IOException;
 public class PublicReadOnlyFilter implements Filter {
 
     @Override
-    public void doFilter(ServletRequest request,
-                         ServletResponse response,
-                         FilterChain chain)
+    public void doFilter(
+            ServletRequest request,
+            ServletResponse response,
+            FilterChain chain)
             throws IOException, ServletException {
 
-        HttpServletRequest req = (HttpServletRequest) request;
-        HttpServletResponse resp = (HttpServletResponse) response;
+        HttpServletRequest req =
+                (HttpServletRequest) request;
+
+        HttpServletResponse resp =
+                (HttpServletResponse) response;
 
         String ruta = req.getServletPath();
-        boolean lectura = "GET".equalsIgnoreCase(req.getMethod());
-        boolean productos = ruta.equals("/api/productos");
+        String metodo = req.getMethod();
+        String origen = req.getHeader("Origin");
 
-        if (lectura && productos) {
+        boolean productos =
+                "/api/productos".equals(ruta);
+
+        boolean lectura =
+                "GET".equalsIgnoreCase(metodo);
+
+        boolean preflight =
+                "OPTIONS".equalsIgnoreCase(metodo);
+
+        boolean origenPermitido =
+                "http://localhost:4200".equals(origen);
+
+        // Mantener separadas las respuestas
+        // para distintos origenes.
+        resp.addHeader("Vary", "Origin");
+
+        // Permitir acceso desde nuestro Angular local.
+        if (productos && origenPermitido) {
+
+            resp.setHeader(
+                "Access-Control-Allow-Origin",
+                "http://localhost:4200"
+            );
+
+            resp.setHeader(
+                "Access-Control-Allow-Methods",
+                "GET, OPTIONS"
+            );
+
+            resp.setHeader(
+                "Access-Control-Allow-Headers",
+                "Content-Type, Authorization"
+            );
+        }
+
+        // Responder a la verificacion CORS del navegador.
+        if (productos && preflight) {
+
+            String metodoSolicitado =
+                    req.getHeader(
+                        "Access-Control-Request-Method"
+                    );
+
+            if (origenPermitido &&
+                "GET".equalsIgnoreCase(metodoSolicitado)) {
+
+                resp.setStatus(
+                    HttpServletResponse.SC_NO_CONTENT
+                );
+
+                return;
+            }
+
+            resp.sendError(
+                HttpServletResponse.SC_FORBIDDEN
+            );
+
+            return;
+        }
+
+        // Mantener publica solamente
+        // la consulta de productos.
+        if (productos && lectura) {
+
             chain.doFilter(request, response);
             return;
         }
 
-        resp.sendError(403, "Acceso administrativo no habilitado");
+        // Bloquear las operaciones administrativas.
+        resp.sendError(
+            HttpServletResponse.SC_FORBIDDEN,
+            "Acceso administrativo no habilitado"
+        );
     }
 }

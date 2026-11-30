@@ -9,10 +9,46 @@ import jakarta.servlet.ServletResponse;
 import jakarta.servlet.annotation.WebFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+
 import java.io.IOException;
+import java.util.Locale;
 
 @WebFilter("/api/*")
 public class PublicReadOnlyFilter implements Filter {
+
+    private boolean origenPermitido(String origen) {
+        return "http://localhost:4200".equals(origen)
+                || "https://coffee-tec-frontend.pages.dev"
+                        .equals(origen);
+    }
+
+    private boolean rutaPermitida(
+            String ruta, String metodo) {
+
+        // Catalogo publico: solo lectura.
+        if ("/api/productos".equals(ruta)
+                && "GET".equals(metodo)) {
+            return true;
+        }
+
+        // Autenticacion.
+        if ("/api/auth/login".equals(ruta)
+                && "POST".equals(metodo)) {
+            return true;
+        }
+
+        if ("/api/auth/me".equals(ruta)
+                && "GET".equals(metodo)) {
+            return true;
+        }
+
+        if ("/api/auth/logout".equals(ruta)
+                && "POST".equals(metodo)) {
+            return true;
+        }
+
+        return false;
+    }
 
     @Override
     public void doFilter(
@@ -27,85 +63,79 @@ public class PublicReadOnlyFilter implements Filter {
         HttpServletResponse resp =
                 (HttpServletResponse) response;
 
-        String ruta = req.getServletPath();
-        String metodo = req.getMethod();
+        String metodo = req.getMethod()
+                .toUpperCase(Locale.ROOT);
+
+        String ruta = req.getServletPath()
+                + (req.getPathInfo() == null
+                        ? "" : req.getPathInfo());
+
         String origen = req.getHeader("Origin");
 
-        boolean productos =
-                "/api/productos".equals(ruta);
-
-        boolean lectura =
-                "GET".equalsIgnoreCase(metodo);
-
-        boolean preflight =
-                "OPTIONS".equalsIgnoreCase(metodo);
-
-        
-boolean origenPermitido =
-        "http://localhost:4200".equals(origen)
-        || "https://coffee-tec-frontend.pages.dev".equals(origen);
-
-        // Mantener separadas las respuestas
-        // para distintos origenes.
         resp.addHeader("Vary", "Origin");
 
-        // Permitir acceso desde nuestro Angular local.
-        if (productos && origenPermitido) {
-
-            
-            resp.setHeader(
-                 "Access-Control-Allow-Origin",
-                 origen
-            );
-
-            resp.setHeader(
-                "Access-Control-Allow-Methods",
-                "GET, OPTIONS"
-            );
-
-            resp.setHeader(
-                "Access-Control-Allow-Headers",
-                "Content-Type, Authorization"
-            );
-        }
-
-        // Responder a la verificacion CORS del navegador.
-        if (productos && preflight) {
-
-            String metodoSolicitado =
-                    req.getHeader(
-                        "Access-Control-Request-Method"
-                    );
-
-            if (origenPermitido &&
-                "GET".equalsIgnoreCase(metodoSolicitado)) {
-
-                resp.setStatus(
-                    HttpServletResponse.SC_NO_CONTENT
-                );
-
-                return;
-            }
-
-            resp.sendError(
-                HttpServletResponse.SC_FORBIDDEN
-            );
-
+        // Rechazar origenes no autorizados.
+        // Las herramientas como Postman pueden no enviar Origin.
+        if (origen != null && !origenPermitido(origen)) {
+            resp.sendError(403, "Origen no permitido");
             return;
         }
 
-        // Mantener publica solamente
-        // la consulta de productos.
-        if (productos && lectura) {
+        if (origenPermitido(origen)) {
+            resp.setHeader(
+                    "Access-Control-Allow-Origin",
+                    origen
+            );
+        }
 
+        // No almacenar respuestas de autenticacion.
+        if (ruta.startsWith("/api/auth/")) {
+            resp.setHeader("Cache-Control", "no-store");
+        }
+
+        // Solicitudes preflight CORS.
+        if ("OPTIONS".equals(metodo)) {
+
+            String solicitado = req.getHeader(
+                    "Access-Control-Request-Method"
+            );
+
+            String metodoSolicitado = solicitado == null
+                    ? ""
+                    : solicitado.toUpperCase(Locale.ROOT);
+
+            if (origenPermitido(origen)
+                    && rutaPermitida(
+                            ruta, metodoSolicitado)) {
+
+                resp.setHeader(
+                        "Access-Control-Allow-Methods",
+                        metodoSolicitado
+                );
+
+                resp.setHeader(
+                        "Access-Control-Allow-Headers",
+                        "Content-Type, Authorization"
+                );
+
+                resp.setStatus(204);
+                return;
+            }
+
+            resp.sendError(403, "Solicitud no permitida");
+            return;
+        }
+
+        // Permitir solo las rutas indicadas.
+        if (rutaPermitida(ruta, metodo)) {
             chain.doFilter(request, response);
             return;
         }
 
-        // Bloquear las operaciones administrativas.
+        // Mantener bloqueadas las operaciones administrativas.
         resp.sendError(
-            HttpServletResponse.SC_FORBIDDEN,
-            "Acceso administrativo no habilitado"
+                HttpServletResponse.SC_FORBIDDEN,
+                "Acceso administrativo no habilitado"
         );
     }
 }

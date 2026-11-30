@@ -56,8 +56,8 @@ public Producto buscarPorId(long id) throws SQLException {
     /** POST /api/productos */
     public Producto insertar(Producto producto) throws SQLException {
         String sql = "INSERT INTO producto "
-                + "(id_categoria, nombre, descripcion, precio, url_imagen, stock) "
-                + "VALUES (?, ?, ?, ?, ?, ?) RETURNING " + COLUMNAS;
+                + "(id_categoria, nombre, descripcion, precio, url_imagen, stock, activo) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING " + COLUMNAS;
 
         try (Connection conn = ConexionDB.getConexion();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -67,6 +67,7 @@ public Producto buscarPorId(long id) throws SQLException {
             ps.setBigDecimal(4, producto.getPrecio());
             ps.setString(5, producto.getUrlImagen());
             ps.setInt(6, producto.getStock());
+            ps.setBoolean(7, !Boolean.FALSE.equals(producto.getActivo()));
 
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {

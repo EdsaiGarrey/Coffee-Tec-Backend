@@ -18,8 +18,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Control HTTP reutilizable. Solo permite conexiones locales para pruebas de clase.
- * NO constituye autenticacion, autorizacion ni una proteccion de produccion.
+ * Control HTTP reutilizable. Requiere sesion autorizada por el filtro.
+ * Conserva el bloqueo de los modulos deshabilitados.
  */
 public abstract class CrudServlet<T> extends HttpServlet {
 
@@ -41,9 +41,11 @@ public abstract class CrudServlet<T> extends HttpServlet {
             error(resp, 403, "Modulo deshabilitado hasta implementar autenticacion y autorizacion");
             return;
         }
-        String ip = req.getRemoteAddr();
-        if (!("127.0.0.1".equals(ip) || "0:0:0:0:0:0:0:1".equals(ip) || "::1".equals(ip))) {
-            error(resp, 403, "Solo disponible para pruebas locales");
+        Object idUsuario = req.getAttribute("coffeetec.idUsuario");
+        Object rol = req.getAttribute("coffeetec.rol");
+        if (!(idUsuario instanceof Number) || ((Number) idUsuario).longValue() <= 0
+                || !(rol instanceof String)) {
+            error(resp, 403, "Acceso no autorizado al modulo");
             return;
         }
         if ("PATCH".equalsIgnoreCase(req.getMethod())) {

@@ -385,6 +385,19 @@ public class AuthServlet extends HttpServlet {
 
         } catch (SQLException ex) {
 
+            Throwable causa = ex.getCause();
+
+            getServletContext().log(
+                "DIAG_COFFEETEC_AUTH_ME SQLSTATE="
+                + ex.getSQLState()
+                + " TIPO="
+                + ex.getClass().getSimpleName()
+                + " CAUSA="
+                + (causa == null
+                    ? "ninguna"
+                    : causa.getClass().getSimpleName())
+            );
+
             error(resp, 503,
                     "Servicio no disponible");
         }

@@ -77,7 +77,7 @@ public class CambiarClaveServlet extends HttpServlet {
         try {
             nuevoHash = PasswordUtil.hashPassword(nueva);
         } catch (IllegalArgumentException ex) {
-            error(resp, 400, "La nueva contrasena debe tener 12 a 72 bytes");
+            error(resp, 400, ex.getMessage());
             return;
         }
 

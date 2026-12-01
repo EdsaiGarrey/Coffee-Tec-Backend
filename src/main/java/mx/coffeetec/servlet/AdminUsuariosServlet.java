@@ -154,8 +154,10 @@ public class AdminUsuariosServlet extends HttpServlet {
 
         } catch (OperacionError ex) {
             error(resp, ex.estado(), ex.getMessage());
+        } catch (mx.coffeetec.seguridad.PasswordPolicy.InvalidPassword ex) {
+            error(resp, 400, ex.getMessage());
         } catch (IllegalArgumentException ex) {
-            error(resp, 400, "Verifica los datos y que la contraseña tenga al menos 12 caracteres y hasta 72 bytes");
+            error(resp, 400, "Verifica los datos de la cuenta");
 
         } catch (SQLException ex) {
             if ("23505".equals(ex.getSQLState())) {

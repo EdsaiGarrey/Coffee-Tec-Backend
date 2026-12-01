@@ -79,7 +79,11 @@ public class OperacionServlet extends HttpServlet {
                 error(resp, 409, "La operación coincidió con otro cambio. Vuelve a intentarla");
             } else {
                 getServletContext().log("Fallo operativo en " + ruta + ". SQLState: " + estado);
-                error(resp, 503, "No fue posible completar la operación");
+                if ("42P01".equals(estado) || "42703".equals(estado) || "42883".equals(estado)) {
+                    error(resp, 503, "El esquema de datos no está disponible o actualizado. Contacta al administrador.");
+                } else {
+                    error(resp, 503, "No fue posible completar la operación. Intenta más tarde.");
+                }
             }
         }
     }

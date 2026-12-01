@@ -16,17 +16,7 @@ public final class PasswordUtil {
     // Generar un hash seguro para almacenar en PostgreSQL.
     public static String hashPassword(String contrasena) {
 
-        if (contrasena == null || contrasena.length() < 12) {
-            throw new IllegalArgumentException(
-                "La contraseña debe tener al menos 12 caracteres."
-            );
-        }
-
-        if (contrasena.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) {
-            throw new IllegalArgumentException(
-                "La contraseña supera el límite de 72 bytes de BCrypt."
-            );
-        }
+        PasswordPolicy.validate(contrasena);
 
         return BCrypt.hashpw(
             contrasena,

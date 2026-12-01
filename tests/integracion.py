@@ -225,15 +225,15 @@ expect(400, call("GET", op + "/reportes/ventas?desde=2020-01-01", ger))
 assert expect(200, call("GET", op + f"/turnos/{turno_ger}", ger))["porMetodo"]["tarjeta"] == Decimal("-32.00")
 label("Corte, diferencia, movimientos por método e informes de ventas reales")
 
-expect(403, call("POST", "/admin/usuarios/1/clave", admin, {"contrasena": "NoCambiarQA0000"}))
-expect(200, call("POST", "/admin/usuarios/4/clave", admin, {"contrasena": "RestablecidaQA0000"}))
+expect(403, call("POST", "/admin/usuarios/1/clave", admin, {"contrasena": "NoCambiarQA0000!"}))
+expect(200, call("POST", "/admin/usuarios/4/clave", admin, {"contrasena": "RestablecidaQA0000!"}))
 expect(401, call("GET", "/auth/me", segundo))
 token_temporal = expect(200, call("POST", "/auth/login", body={
-    "correo": "rol4@coffee.test", "contrasena": "RestablecidaQA0000",
+    "correo": "rol4@coffee.test", "contrasena": "RestablecidaQA0000!",
 }))["token"]
 expect(403, call("GET", op + "/pedidos", token_temporal))
 expect(204, call("POST", "/auth/change-password", token_temporal, {
-    "contrasenaActual": "RestablecidaQA0000", "contrasenaNueva": "RenovadaQA000000",
+    "contrasenaActual": "RestablecidaQA0000!", "contrasenaNueva": "RenovadaQA000000!",
 }))
 expect(401, call("GET", "/auth/me", token_temporal))
 assert sql("SELECT count(*) FROM usuario_backup WHERE datos ? 'contrasena_hash'") == "0"

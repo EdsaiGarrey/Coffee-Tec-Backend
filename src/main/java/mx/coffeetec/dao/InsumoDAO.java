@@ -13,7 +13,7 @@ public class InsumoDAO extends CrudDAO<Insumo> {
                 c("idProveedor", "id_proveedor", true, true, false),
                 c("nombre", "nombre", true, true, true),
                 c("unidadMedida", "unidad_medida", true, true, true),
-                c("stockActual", "stock_actual", true, true, false),
+                c("stockActual", "stock_actual", false, false, false),
                 c("stockMinimo", "stock_minimo", true, true, false),
                 c("activo", "activo", true, true, false));
     }

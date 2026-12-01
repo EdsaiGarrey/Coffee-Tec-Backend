@@ -34,6 +34,7 @@ public class PublicReadOnlyFilter implements Filter {
         String ruta = req.getServletPath() + (req.getPathInfo() == null ? "" : req.getPathInfo());
         String origen = req.getHeader("Origin");
         resp.addHeader("Vary", "Origin");
+        resp.setHeader("X-Content-Type-Options", "nosniff");
         if (origen != null && !ApiAccessPolicy.origen(origen)) {
             error(resp, 403, "Origen no permitido");
             return;
@@ -49,13 +50,15 @@ public class PublicReadOnlyFilter implements Filter {
                 return;
             }
             resp.setHeader("Access-Control-Allow-Methods", solicitado);
-            resp.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+            resp.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, Idempotency-Key");
             resp.setHeader("Access-Control-Max-Age", "600");
             resp.setStatus(204);
             return;
         }
         if (ruta.startsWith("/api/auth/")) resp.setHeader("Cache-Control", "no-store");
-        if (ApiAccessPolicy.publico(ruta, metodo) || ApiAccessPolicy.auth(ruta, metodo)) {
+        String autorizacion = req.getHeader("Authorization");
+        if ((ApiAccessPolicy.publico(ruta, metodo) && (autorizacion == null || !ruta.startsWith("/api/")))
+                || ApiAccessPolicy.auth(ruta, metodo)) {
             chain.doFilter(request, response);
             return;
         }
@@ -64,7 +67,6 @@ public class PublicReadOnlyFilter implements Filter {
             return;
         }
         resp.setHeader("Cache-Control", "no-store");
-        String autorizacion = req.getHeader("Authorization");
         if (autorizacion == null || !autorizacion.startsWith("Bearer ")) {
             error(resp, 401, "Sesion requerida");
             return;

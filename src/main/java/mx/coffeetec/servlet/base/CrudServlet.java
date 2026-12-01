@@ -25,7 +25,9 @@ public abstract class CrudServlet<T> extends HttpServlet {
 
     private final ObjectMapper json = new ObjectMapper()
             .registerModule(new JavaTimeModule())
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+            .enable(com.fasterxml.jackson.databind.DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+            .disable(com.fasterxml.jackson.databind.DeserializationFeature.ACCEPT_FLOAT_AS_INT);
 
     protected abstract CrudDAO<T> dao();
 
@@ -37,6 +39,13 @@ public abstract class CrudServlet<T> extends HttpServlet {
             throws ServletException, IOException {
         resp.setContentType("application/json");
         resp.setCharacterEncoding("UTF-8");
+        if (!"GET".equals(req.getMethod()) && !"DELETE".equals(req.getMethod())) {
+            String tipo = req.getContentType();
+            if (tipo == null || !tipo.split(";", 2)[0].trim().equalsIgnoreCase("application/json")) {
+                error(resp, 415, "Se requiere application/json");
+                return;
+            }
+        }
         if (!habilitado()) {
             error(resp, 403, "Modulo deshabilitado hasta implementar autenticacion y autorizacion");
             return;
@@ -148,7 +157,9 @@ public abstract class CrudServlet<T> extends HttpServlet {
 
     private Map<String,Object> datosJson(HttpServletRequest req, Set<String> permitidos)
             throws IOException {
-        JsonNode cuerpo = json.readTree(req.getReader());
+        byte[] contenido = req.getInputStream().readNBytes(65537);
+        if (contenido.length > 65536) throw new IllegalArgumentException("El formulario excede 64 KiB");
+        JsonNode cuerpo = json.readTree(contenido);
         if (cuerpo == null || !cuerpo.isObject()) {
             throw new IllegalArgumentException("Se requiere un objeto JSON");
         }
@@ -176,7 +187,14 @@ public abstract class CrudServlet<T> extends HttpServlet {
                     && !valor.isTextual())
                     throw new IllegalArgumentException("Se requiere fecha ISO: " + campo);
                 try {
-                    datos.put(campo, json.convertValue(valor, tipo));
+                    if (tipo == String.class) {
+                        String texto = valor.textValue().strip();
+                        if ("nombre".equals(campo) && texto.isEmpty())
+                            throw new IllegalArgumentException("Nombre requerido");
+                        datos.put(campo, texto.isEmpty() ? null : texto);
+                    } else {
+                        datos.put(campo, json.convertValue(valor, tipo));
+                    }
                 } catch (IllegalArgumentException e) {
                     throw new IllegalArgumentException("Formato incorrecto en: " + campo);
                 }

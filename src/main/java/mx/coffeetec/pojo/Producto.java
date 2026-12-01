@@ -2,6 +2,7 @@ package mx.coffeetec.pojo;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /** POJO que representa una fila de la tabla producto. */
 public class Producto {
@@ -15,6 +16,11 @@ public class Producto {
     private Integer stock;
     private Boolean activo;
     private OffsetDateTime fechaCreacion;
+
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private Integer stockEsperado;
+
+    public Integer getStockEsperado() { return stockEsperado; }
 
     public Producto() {
     }

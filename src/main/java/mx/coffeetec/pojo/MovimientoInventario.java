@@ -13,6 +13,9 @@ public class MovimientoInventario {
     private BigDecimal cantidad;
     private String motivo;
     private OffsetDateTime fechaHora;
+    private Long idVenta;
+    private BigDecimal stockAnterior;
+    private BigDecimal stockPosterior;
 
     public MovimientoInventario() {
     }
@@ -73,4 +76,10 @@ public class MovimientoInventario {
         this.fechaHora = fechaHora;
     }
 
+    public Long getIdVenta() { return idVenta; }
+    public void setIdVenta(Long idVenta) { this.idVenta = idVenta; }
+    public BigDecimal getStockAnterior() { return stockAnterior; }
+    public void setStockAnterior(BigDecimal stockAnterior) { this.stockAnterior = stockAnterior; }
+    public BigDecimal getStockPosterior() { return stockPosterior; }
+    public void setStockPosterior(BigDecimal stockPosterior) { this.stockPosterior = stockPosterior; }
 }

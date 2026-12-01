@@ -2,6 +2,7 @@ package mx.coffeetec.servlet;
 
 import mx.coffeetec.dao.ProductoDAO;
 import mx.coffeetec.pojo.Producto;
+import mx.coffeetec.operacion.OperacionError;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -28,7 +29,10 @@ public class ProductoServlet extends HttpServlet {
     private final ProductoDAO dao = new ProductoDAO();
     private final ObjectMapper objectMapper = new ObjectMapper()
             .registerModule(new JavaTimeModule())
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+            .enable(com.fasterxml.jackson.databind.DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+            .disable(com.fasterxml.jackson.databind.DeserializationFeature.ACCEPT_FLOAT_AS_INT)
+            .disable(com.fasterxml.jackson.databind.MapperFeature.ALLOW_COERCION_OF_SCALARS);
 
     // GET: listar productos
    
@@ -44,7 +48,7 @@ protected void doGet(HttpServletRequest request,
             // Mostrar todos los productos
             response.setStatus(200);
             objectMapper.writeValue(
-                    response.getWriter(), dao.listar());
+                    response.getWriter(), dao.listar(request.getAttribute("coffeetec.idUsuario") == null));
         } else {
             // Buscar un producto por ID
             Long id = leerId(request);
@@ -140,6 +144,8 @@ protected void doGet(HttpServletRequest request,
             }
             response.setStatus(HttpServletResponse.SC_OK);
             objectMapper.writeValue(response.getWriter(), actualizado);
+        } catch (OperacionError e) {
+            enviarError(response, e.estado(), e.getMessage());
         } catch (SQLException e) {
             getServletContext().log("Error al actualizar producto", e);
             enviarErrorSql(response, e, "No se pudo actualizar el producto");
@@ -183,6 +189,7 @@ protected void doGet(HttpServletRequest request,
 
         Map<String, Object> cambios = new LinkedHashMap<>();
         Iterator<String> campos = datos.fieldNames();
+        Integer stockEsperado = null;
 
         while (campos.hasNext()) {
             String campo = campos.next();
@@ -192,26 +199,28 @@ protected void doGet(HttpServletRequest request,
                 case "nombre":
                     if (!valor.isTextual()
                             || valor.asText().trim().isEmpty()
-                            || valor.asText().trim().length() > 120) {
+                            || valor.asText().trim().length() > 40) {
                         enviarError(response, 400, "Nombre invalido");
                         return;
                     }
                     cambios.put("nombre", valor.asText().trim());
                     break;
                 case "precio":
-                    if (!valor.isNumber() || valor.decimalValue().signum() < 0) {
+                    if (!valor.isNumber() || !precioValido(valor.decimalValue())) {
                         enviarError(response, 400, "Precio invalido");
                         return;
                     }
                     cambios.put("precio", valor.decimalValue());
                     break;
                 case "stock":
+                case "stockEsperado":
                     if (!valor.isIntegralNumber() || !valor.canConvertToInt()
                             || valor.asInt() < 0) {
                         enviarError(response, 400, "Stock invalido");
                         return;
                     }
-                    cambios.put("stock", valor.asInt());
+                    if ("stock".equals(campo)) cambios.put(campo, valor.asInt());
+                    else stockEsperado = valor.asInt();
                     break;
                 default:
                     enviarError(response, 400, "Campo no permitido: " + campo);
@@ -219,14 +228,21 @@ protected void doGet(HttpServletRequest request,
             }
         }
 
+        if (cambios.isEmpty() || (stockEsperado != null && !cambios.containsKey("stock"))) {
+            enviarError(response, 400, "No hay cambios válidos de producto");
+            return;
+        }
         try {
-            Map<String, Object> actualizado = dao.actualizarParcial(id, cambios);
+            if (stockEsperado == null && cambios.containsKey("stock")) stockEsperado = (Integer) cambios.get("stock");
+            Map<String, Object> actualizado = dao.actualizarParcial(id, cambios, stockEsperado);
             if (actualizado == null) {
                 enviarError(response, 404, "Producto no encontrado");
                 return;
             }
             response.setStatus(HttpServletResponse.SC_OK);
             objectMapper.writeValue(response.getWriter(), actualizado);
+        } catch (OperacionError e) {
+            enviarError(response, e.estado(), e.getMessage());
         } catch (SQLException e) {
             getServletContext().log("Error al aplicar PATCH", e);
             enviarErrorSql(response, e, "Error al actualizar parcialmente");
@@ -267,10 +283,17 @@ protected void doGet(HttpServletRequest request,
         return p != null
                 && p.getIdCategoria() != null && p.getIdCategoria() > 0
                 && p.getNombre() != null && !p.getNombre().trim().isEmpty()
-                && p.getNombre().trim().length() <= 120
-                && p.getPrecio() != null && p.getPrecio().signum() >= 0
+                && p.getNombre().trim().length() <= 40
+                && p.getPrecio() != null && precioValido(p.getPrecio())
                 && p.getStock() != null && p.getStock() >= 0
+                && (p.getStockEsperado() == null || p.getStockEsperado() >= 0)
+                && (p.getUrlImagen() == null || p.getUrlImagen().matches("(?i)https?://[^\\s]+"))
                 && (!activoObligatorio || p.getActivo() != null);
+    }
+
+    private boolean precioValido(java.math.BigDecimal p) {
+        return p.signum() >= 0 && p.stripTrailingZeros().scale() <= 2
+                && p.compareTo(java.math.BigDecimal.TEN.pow(10)) < 0;
     }
 
     private Long leerId(HttpServletRequest request) {

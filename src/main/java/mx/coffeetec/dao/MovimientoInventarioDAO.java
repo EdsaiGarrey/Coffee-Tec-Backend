@@ -15,6 +15,9 @@ public class MovimientoInventarioDAO extends CrudDAO<MovimientoInventario> {
                 c("tipo", "tipo", true, true, true),
                 c("cantidad", "cantidad", true, true, true),
                 c("motivo", "motivo", true, true, true),
-                c("fechaHora", "fecha_hora", false, false, false));
+                c("fechaHora", "fecha_hora", false, false, false),
+                c("idVenta", "id_venta", false, false, false),
+                c("stockAnterior", "stock_anterior", false, false, false),
+                c("stockPosterior", "stock_posterior", false, false, false));
     }
 }

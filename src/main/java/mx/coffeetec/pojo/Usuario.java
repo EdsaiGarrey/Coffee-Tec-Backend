@@ -1,6 +1,7 @@
 package mx.coffeetec.pojo;
 
 import java.time.OffsetDateTime;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 /** POJO de la tabla public.usuario. */
 public class Usuario {
@@ -60,6 +61,7 @@ public class Usuario {
         this.correo = correo;
     }
 
+    @JsonIgnore
     public String getContrasenaHash() {
         return contrasenaHash;
     }

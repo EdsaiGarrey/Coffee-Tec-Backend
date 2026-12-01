@@ -18,8 +18,11 @@ import java.util.Map;
 
 import mx.coffeetec.conexion.ConexionDB;
 import mx.coffeetec.dao.RegistroUsuarioDAO;
+import mx.coffeetec.dao.AdminCuentasDAO;
+import mx.coffeetec.operacion.DatosOperacion;
+import mx.coffeetec.operacion.OperacionError;
 
-@WebServlet("/api/admin/usuarios")
+@WebServlet("/api/admin/usuarios/*")
 public class AdminUsuariosServlet extends HttpServlet {
 
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -27,6 +30,8 @@ public class AdminUsuariosServlet extends HttpServlet {
 
     private final RegistroUsuarioDAO dao =
             new RegistroUsuarioDAO();
+
+    private final AdminCuentasDAO cuentas = new AdminCuentasDAO();
 
     // Listado accesible exclusivamente a un administrador autenticado.
     // El filtro valida la sesion y el rol antes de entrar aqui.
@@ -113,6 +118,11 @@ public class AdminUsuariosServlet extends HttpServlet {
         try {
             JsonNode datos = JSON.readTree(cuerpo);
 
+            if (req.getPathInfo() != null) {
+                mantener(req.getPathInfo(), datos, resp);
+                return;
+            }
+
             if (datos == null || !datos.isObject()
                     || datos.size() != 5) {
                 error(resp, 400, "Datos invalidos");
@@ -142,8 +152,10 @@ public class AdminUsuariosServlet extends HttpServlet {
             resp.setStatus(201);
             JSON.writeValue(resp.getWriter(), respuesta);
 
+        } catch (OperacionError ex) {
+            error(resp, ex.estado(), ex.getMessage());
         } catch (IllegalArgumentException ex) {
-            error(resp, 400, "Datos de registro invalidos");
+            error(resp, 400, "Verifica los datos y que la contraseña tenga al menos 12 caracteres y hasta 72 bytes");
 
         } catch (SQLException ex) {
             if ("23505".equals(ex.getSQLState())) {
@@ -159,6 +171,25 @@ public class AdminUsuariosServlet extends HttpServlet {
         } catch (IOException ex) {
             error(resp, 400, "JSON invalido");
         }
+    }
+
+    private void mantener(String path, JsonNode datos, HttpServletResponse resp) throws IOException, SQLException {
+        String[] partes = path.split("/");
+        if (partes.length != 3) throw OperacionError.datos("Ruta de cuenta inválida");
+        long id = Long.parseLong(partes[1]);
+        if ("perfil".equals(partes[2])) {
+            DatosOperacion.campos(datos, "nombre", "usuario", "correo", "rol", "activo");
+            if (datos.get("activo") == null || !datos.get("activo").isBoolean())
+                throw OperacionError.datos("Indica el estado de la cuenta");
+            cuentas.editar(id, DatosOperacion.texto(datos, "nombre", 40, true),
+                    DatosOperacion.texto(datos, "usuario", 40, true), DatosOperacion.texto(datos, "correo", 40, true),
+                    DatosOperacion.opcion(datos, "rol", "gerente", "empleado"), datos.get("activo").booleanValue());
+        } else {
+            DatosOperacion.campos(datos, "contrasena");
+            cuentas.restablecer(id, texto(datos, "contrasena"));
+        }
+        resp.setStatus(200);
+        JSON.writeValue(resp.getWriter(), Map.of("idUsuario", id, "sesionesRevocadas", true));
     }
 
     private String texto(JsonNode datos, String campo) {
